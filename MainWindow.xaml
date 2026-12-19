@@ -1,0 +1,468 @@
+<Window x:Class="ProxyTun.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ProxyTun" Width="460" Height="740" MinWidth="400" MinHeight="520"
+        WindowStyle="None" ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgBrush}"
+        FontFamily="Segoe UI"
+        Closing="Window_Closing">
+
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="36" GlassFrameThickness="0" ResizeBorderThickness="6"
+                  CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+
+  <Border x:Name="RootBorder" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="36"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+
+      <!-- Заголовок -->
+      <Grid>
+        <TextBlock Text="ProxyTun" Margin="18,0,0,0" VerticalAlignment="Center"
+                   FontSize="12" Foreground="{StaticResource MutedBrush}"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                    WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button Style="{StaticResource WinButton}" Tag="#2A2E32" Click="Min_Click">
+            <Path Data="M0,0 L10,0" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                  StrokeThickness="1" Margin="0,6,0,0"/>
+          </Button>
+          <Button Style="{StaticResource WinButton}" Tag="#2A2E32" Click="Max_Click">
+            <Path Data="M0,0 L10,0 L10,10 L0,10 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                  StrokeThickness="1"/>
+          </Button>
+          <Button Style="{StaticResource WinButton}" Tag="#C0463C" Click="Close_Click">
+            <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                  StrokeThickness="1"/>
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <!-- Содержимое -->
+      <Grid Grid.Row="1" Margin="20,8,20,20">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>   <!-- статус -->
+          <RowDefinition Height="Auto"/>   <!-- вкладки -->
+          <RowDefinition Height="*"/>      <!-- содержимое вкладки -->
+          <RowDefinition Height="Auto"/>   <!-- кнопка -->
+          <RowDefinition Height="Auto"/>   <!-- ссылка на журнал -->
+          <RowDefinition Height="Auto"/>   <!-- журнал -->
+        </Grid.RowDefinitions>
+
+        <!-- Статус -->
+        <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="1" CornerRadius="10" Padding="18,16">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Ellipse x:Name="StatusDot" Width="11" Height="11" Margin="0,2,16,0"
+                     VerticalAlignment="Center" Fill="{StaticResource IdleBrush}"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock x:Name="StatusText" Text="Отключено" FontSize="19" FontWeight="SemiBold"
+                         Foreground="{StaticResource TextBrush}"/>
+              <TextBlock x:Name="SubText" Text="Трафик идёт напрямую" FontSize="12" Margin="0,3,0,0"
+                         Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+            </StackPanel>
+            <TextBlock x:Name="TimerText" Grid.Column="2" Text="" FontFamily="Consolas" FontSize="13" Margin="12,0,0,0"
+                       Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+
+        <!-- Вкладки (переносятся на вторую строку, если не помещаются) -->
+        <WrapPanel Grid.Row="1" Margin="2,12,0,8">
+          <Button x:Name="ConnTab" Content="Подключение" Tag="on" Style="{StaticResource TabButton}" Click="ConnTab_Click"/>
+          <Button x:Name="ListsTab" Content="Списки" Style="{StaticResource TabButton}" Click="ListsTab_Click"/>
+          <Button x:Name="PlTab" Content="ProxyLine" Style="{StaticResource TabButton}" Click="PlTab_Click"/>
+          <Button x:Name="SettingsTab" Content="Настройки" Style="{StaticResource TabButton}" Click="SettingsTab_Click"/>
+          <Button x:Name="TransferTab" Content="Экспорт/Импорт" Style="{StaticResource TabButton}" Click="TransferTab_Click"/>
+        </WrapPanel>
+
+        <!-- Содержимое вкладок: прокручивается, если окно маленькое; карточка тянется на всю высоту, если большое -->
+        <ScrollViewer x:Name="TabScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <Grid>
+
+            <!-- Вкладка: подключение -->
+            <Border x:Name="ConnCard" Background="{StaticResource CardBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="18"
+                    MinHeight="{Binding ViewportHeight, ElementName=TabScroll}">
+              <StackPanel>
+
+                <!-- Список серверов -->
+                <Grid Margin="0,0,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="Серверы" Style="{StaticResource Label}" Margin="0" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="AddServerBtn" Content="добавить" Style="{StaticResource LinkButton}"
+                            Margin="12,0,0,0" Click="AddServer_Click"/>
+                    <Button x:Name="DelServerBtn" Content="удалить" Style="{StaticResource LinkButton}"
+                            Margin="12,0,0,0" Click="DeleteServer_Click"/>
+                  </StackPanel>
+                </Grid>
+                <ListBox x:Name="ServerList" Style="{StaticResource ProxyList}" Height="96"
+                         SelectionChanged="ServerList_SelectionChanged">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Text="{Binding TypeLabel}" FontSize="10.5" Margin="10,0,0,0"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- Параметры выбранного сервера -->
+                <TextBlock Text="Название (необязательно)" Style="{StaticResource Label}" Margin="0,16,0,6"/>
+                <TextBox x:Name="NameBox" Style="{StaticResource Field}" TextChanged="ServerText_Changed"/>
+
+                <TextBlock Text="Тип прокси" Style="{StaticResource Label}" Margin="0,14,0,6"/>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <Button x:Name="TypeHttpBtn" Content="HTTP" Style="{StaticResource SegButton}" Tag="on" Click="Type_Click"/>
+                  <Button x:Name="TypeSocksBtn" Grid.Column="2" Content="SOCKS5" Style="{StaticResource SegButton}" Click="Type_Click"/>
+                </Grid>
+
+                <Grid Margin="0,14,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="96"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="Адрес сервера" Style="{StaticResource Label}"/>
+                    <TextBox x:Name="HostBox" Style="{StaticResource Field}" TextChanged="ServerText_Changed"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="Порт" Style="{StaticResource Label}"/>
+                    <TextBox x:Name="PortBox" Style="{StaticResource Field}" MaxLength="5" TextChanged="ServerText_Changed"/>
+                  </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,14,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="Логин" Style="{StaticResource Label}"/>
+                    <TextBox x:Name="UserBox" Style="{StaticResource Field}" TextChanged="ServerText_Changed"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <Grid Margin="0,0,0,6">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="Пароль" Style="{StaticResource Label}" Margin="0"/>
+                      <Button x:Name="ShowPassBtn" Grid.Column="1" Content="показать" Style="{StaticResource LinkButton}"
+                              Click="ShowPass_Click"/>
+                    </Grid>
+                    <Grid>
+                      <PasswordBox x:Name="PassBox" Style="{StaticResource PassField}" PasswordChanged="ServerPass_Changed"/>
+                      <TextBox x:Name="PassPlain" Style="{StaticResource Field}" Visibility="Collapsed"
+                               TextChanged="ServerText_Changed"/>
+                    </Grid>
+                  </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="TypeHint" Foreground="{StaticResource MutedBrush}" FontSize="11"
+                           TextWrapping="Wrap" Margin="0,14,0,0"/>
+
+                <!-- Серверы из ProxyLine -->
+                <Grid Margin="0,20,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="Серверы из ProxyLine" Style="{StaticResource Label}" Margin="0" VerticalAlignment="Center"/>
+                  <Button x:Name="PlRefreshBtn" Grid.Column="1" Content="обновить" Style="{StaticResource LinkButton}"
+                          Click="PlRefresh_Click"/>
+                </Grid>
+                <Grid>
+                  <ListBox x:Name="PlList" Style="{StaticResource ProxyList}" Height="90"
+                           DisplayMemberPath="Label" SelectionChanged="PlList_SelectionChanged"/>
+                  <TextBlock x:Name="PlHint" Text="Введите API-ключ на вкладке «ProxyLine» и нажмите «обновить»"
+                             IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Margin="12,0"
+                             Foreground="{StaticResource MutedBrush}"/>
+                </Grid>
+                <TextBlock Text="Выбранный здесь прокси добавляется в список серверов выше. Просроченные прокси из ProxyLine убираются из списка автоматически."
+                           Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+              </StackPanel>
+            </Border>
+
+            <!-- Вкладка: списки (поля ввода растягиваются вместе с окном) -->
+            <Border x:Name="ListsCard" Visibility="Collapsed" Background="{StaticResource CardBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="18,16"
+                    MinHeight="{Binding ViewportHeight, ElementName=TabScroll}">
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*" MinHeight="64"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*" MinHeight="64"/>
+                </Grid.RowDefinitions>
+
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <Button x:Name="ModeBlackBtn" Content="Чёрный список" Style="{StaticResource SegButton}" Tag="on" Click="Mode_Click"/>
+                  <Button x:Name="ModeWhiteBtn" Grid.Column="2" Content="Белый список" Style="{StaticResource SegButton}" Click="Mode_Click"/>
+                </Grid>
+
+                <TextBlock x:Name="ModeHint" Grid.Row="1" Foreground="{StaticResource MutedBrush}" FontSize="11"
+                           TextWrapping="Wrap" Margin="0,8,0,0"/>
+
+                <Grid Grid.Row="2" Margin="0,12,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="Группы" Style="{StaticResource Label}" Margin="0" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="добавить" Style="{StaticResource LinkButton}" Margin="12,0,0,0" Click="AddGroup_Click"/>
+                    <Button Content="переименовать" Style="{StaticResource LinkButton}" Margin="12,0,0,0" Click="RenameGroup_Click"/>
+                    <Button Content="удалить" Style="{StaticResource LinkButton}" Margin="12,0,0,0" Click="DeleteGroup_Click"/>
+                  </StackPanel>
+                </Grid>
+
+                <ListBox x:Name="GroupList" Grid.Row="3" Style="{StaticResource ProxyList}" Height="80"
+                         SelectionChanged="GroupList_SelectionChanged">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Style="{StaticResource ToggleCheck}" IsChecked="{Binding Enabled, Mode=TwoWay}"
+                                  Click="GroupCheck_Click" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontFamily="Segoe UI" FontSize="12.5"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+
+                <TextBlock Grid.Row="4" Text="Сайты группы (по одному в строке)" Style="{StaticResource Label}"
+                           Margin="0,12,0,6" TextWrapping="Wrap"/>
+                <TextBox x:Name="DomainsBox" Grid.Row="5" Style="{StaticResource Field}" FontSize="12" Padding="8,6"
+                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         VerticalContentAlignment="Top"
+                         TextChanged="Lists_TextChanged" LostFocus="Domains_LostFocus"/>
+
+                <Grid Grid.Row="6" Margin="0,10,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="Программы (путь к .exe)" Style="{StaticResource Label}" Margin="0"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <Button x:Name="BrowseBtn" Grid.Column="1" Content="выбрать .exe…" Style="{StaticResource LinkButton}"
+                          Margin="12,0,0,0" Click="Browse_Click"/>
+                </Grid>
+                <TextBox x:Name="AppsBox" Grid.Row="7" Style="{StaticResource Field}" FontSize="12" Padding="8,6"
+                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         VerticalContentAlignment="Top"
+                         TextChanged="Lists_TextChanged"/>
+              </Grid>
+            </Border>
+
+            <!-- Вкладка: ProxyLine -->
+            <Border x:Name="PlCard" Visibility="Collapsed" Background="{StaticResource CardBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="18"
+                    MinHeight="{Binding ViewportHeight, ElementName=TabScroll}">
+              <StackPanel>
+                <TextBlock Text="API-ключ ProxyLine" Style="{StaticResource Label}"/>
+                <PasswordBox x:Name="PlKeyBox" Style="{StaticResource PassField}" FontSize="13"/>
+
+                <CheckBox x:Name="PlAuto" Style="{StaticResource ToggleCheck}" Margin="0,16,0,0"
+                          Checked="PlAuto_Changed" Unchecked="PlAuto_Changed">
+                  <StackPanel>
+                    <TextBlock Text="Перед каждым подключением брать самый новый активный прокси" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock Text="Свежий прокси автоматически добавится в список серверов и будет выбран."
+                               FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </CheckBox>
+
+                <Button x:Name="PlRefreshBtn2" Content="обновить список серверов" Style="{StaticResource LinkButton}"
+                        HorizontalAlignment="Left" Margin="0,16,0,0" Click="PlRefresh_Click"/>
+
+                <TextBlock x:Name="PlStatus" Margin="0,8,0,0" FontSize="11" TextWrapping="Wrap"
+                           Foreground="{StaticResource MutedBrush}"
+                           Text="Ключ создаётся в панели ProxyLine, раздел API. Сам список серверов находится на вкладке «Подключение»."/>
+              </StackPanel>
+            </Border>
+
+            <!-- Вкладка: настройки -->
+            <Border x:Name="SettingsCard" Visibility="Collapsed" Background="{StaticResource CardBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="18"
+                    MinHeight="{Binding ViewportHeight, ElementName=TabScroll}">
+              <StackPanel>
+                <CheckBox x:Name="AutostartCheck" Style="{StaticResource ToggleCheck}" Margin="0,0,0,16"
+                          Checked="Setting_Changed" Unchecked="Setting_Changed">
+                  <StackPanel>
+                    <TextBlock Text="Запускать вместе с системой" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock Text="Запуск при входе в Windows с правами администратора, без запроса UAC."
+                               FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </CheckBox>
+
+                <CheckBox x:Name="AutoConnectCheck" Style="{StaticResource ToggleCheck}" Margin="0,0,0,16"
+                          Checked="Setting_Changed" Unchecked="Setting_Changed">
+                  <StackPanel>
+                    <TextBlock Text="Автоподключение при запуске" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock Text="Сразу подключаться к выбранному серверу, как только приложение запустилось."
+                               FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </CheckBox>
+
+                <CheckBox x:Name="TrayCheck" Style="{StaticResource ToggleCheck}" Margin="0,0,0,16"
+                          Checked="Setting_Changed" Unchecked="Setting_Changed">
+                  <StackPanel>
+                    <TextBlock Text="Сворачивать в трей при закрытии" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock Text="Крестик прячет окно, а приложение продолжает работать. Полный выход — через меню значка в трее."
+                               FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </CheckBox>
+
+                <CheckBox x:Name="UdpCheck" Style="{StaticResource ToggleCheck}"
+                          Checked="Setting_Changed" Unchecked="Setting_Changed">
+                  <StackPanel>
+                    <TextBlock Text="Пропускать UDP-трафик" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"
+                               Text="Нужен для голоса Discord, звонков и игр. SOCKS5: UDP идёт через прокси (сервер должен это поддерживать). HTTP: UDP идёт напрямую, мимо прокси, поэтому виден ваш настоящий IP. Выключено: UDP блокируется."/>
+                  </StackPanel>
+                </CheckBox>
+
+                <TextBlock x:Name="SettingsStatus" Margin="0,14,0,0" FontSize="11" TextWrapping="Wrap"
+                           Foreground="{StaticResource MutedBrush}" Text="Изменения применяются сразу."/>
+              </StackPanel>
+            </Border>
+
+            <!-- Вкладка: экспорт / импорт -->
+            <Border x:Name="TransferCard" Visibility="Collapsed" Background="{StaticResource CardBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="18"
+                    MinHeight="{Binding ViewportHeight, ElementName=TabScroll}">
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*" MinHeight="90"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel>
+                  <CheckBox x:Name="ExpServersCheck" Style="{StaticResource ToggleCheck}" Margin="0,0,0,14" IsChecked="True">
+                    <StackPanel>
+                      <TextBlock Text="Серверы" FontSize="13"/>
+                      <TextBlock Text="Список серверов вместе с логинами и паролями."
+                                 FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                  </CheckBox>
+                  <CheckBox x:Name="ExpListsCheck" Style="{StaticResource ToggleCheck}" Margin="0,0,0,14" IsChecked="True">
+                    <StackPanel>
+                      <TextBlock Text="Списки" FontSize="13"/>
+                      <TextBlock Text="Режим (чёрный/белый), все группы, сайты и программы."
+                                 FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                  </CheckBox>
+                  <CheckBox x:Name="ExpKeyCheck" Style="{StaticResource ToggleCheck}" IsChecked="False">
+                    <StackPanel>
+                      <TextBlock Text="API-ключ" FontSize="13"/>
+                      <TextBlock Text="Ключ ProxyLine. По умолчанию выключено: ключ даёт доступ к вашему аккаунту."
+                                 FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                  </CheckBox>
+                </StackPanel>
+
+                <Grid Grid.Row="1" Margin="0,18,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="Данные (Base64)" Style="{StaticResource Label}" Margin="0" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="копировать" Style="{StaticResource LinkButton}" Margin="12,0,0,0" Click="CopyData_Click"/>
+                    <Button Content="из файла…" Style="{StaticResource LinkButton}" Margin="12,0,0,0" Click="LoadFile_Click"/>
+                    <Button Content="в файл…" Style="{StaticResource LinkButton}" Margin="12,0,0,0" Click="SaveFile_Click"/>
+                  </StackPanel>
+                </Grid>
+
+                <TextBox x:Name="DataBox" Grid.Row="2" Style="{StaticResource Field}" FontSize="11" Padding="8,6"
+                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         VerticalContentAlignment="Top"/>
+
+                <Grid Grid.Row="3" Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <Button Content="Экспортировать" Style="{StaticResource PrimaryButton}" Height="38" Click="Export_Click"/>
+                  <Button Grid.Column="2" Content="Импортировать" Style="{StaticResource GhostButton}" Height="38" Click="Import_Click"/>
+                </Grid>
+
+                <StackPanel Grid.Row="4" Margin="0,10,0,0">
+                  <TextBlock x:Name="TransferStatus" FontSize="11" TextWrapping="Wrap"
+                             Foreground="{StaticResource MutedBrush}"
+                             Text="Галочки действуют и при экспорте, и при импорте. Импорт добавляет данные к существующим."/>
+                  <TextBlock FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                             Foreground="{StaticResource DangerBrush}"
+                             Text="Base64 — это не шифрование: пароли внутри лежат в читаемом виде. Не отправляйте эти данные посторонним."/>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </Grid>
+        </ScrollViewer>
+
+        <Button x:Name="ToggleBtn" Grid.Row="3" Margin="0,16,0,0" Content="Подключить"
+                Style="{StaticResource PrimaryButton}" Click="Toggle_Click"/>
+
+        <Button x:Name="LogToggle" Grid.Row="4" Margin="0,12,0,0" HorizontalAlignment="Left"
+                Content="Показать журнал" Style="{StaticResource LinkButton}" Click="LogToggle_Click"/>
+
+        <TextBox x:Name="LogBox" Grid.Row="5" Margin="0,8,0,0" Height="150" Visibility="Collapsed"
+                 IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                 Background="#101213" Foreground="#A3A9AF" BorderBrush="{StaticResource LineBrush}"
+                 BorderThickness="1" FontFamily="Consolas" FontSize="11" Padding="10,8">
+          <TextBox.Template>
+            <ControlTemplate TargetType="TextBox">
+              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="1" CornerRadius="6">
+                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+              </Border>
+            </ControlTemplate>
+          </TextBox.Template>
+        </TextBox>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>
