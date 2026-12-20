@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     bool _reapplying;
     bool _pendingReapply;
     bool _wantConnected;
+    bool _tunRetried;
     List<PlProxy> _plList = new();
 
     /// Включено ли сворачивание в трей (нужно App при автозапуске, чтобы не показывать окно)
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
         AutoConnectCheck.IsChecked = _settings.AutoConnectOnStart;
         TrayCheck.IsChecked = _settings.MinimizeToTray;
         UdpCheck.IsChecked = _settings.UdpEnabled;
+        LogDebugCheck.IsChecked = _settings.LogDebug;
 
         _servers = new ObservableCollection<ProxyServer>(_settings.Servers);
         ServerList.ItemsSource = _servers;
@@ -70,8 +72,30 @@ public partial class MainWindow : Window
             LogBox.ScrollToEnd();
         });
 
-        _core.Exited += () => Dispatcher.Invoke(() =>
+        _core.Exited += () => Dispatcher.InvokeAsync(async () =>
         {
+            // Известная проблема Windows: адаптер с таким именем уже существует (остался от прошлого запуска
+            // или занят другим процессом). Пробуем один раз создать адаптер под другим именем.
+            if (!_tunRetried && _wantConnected && _core.LastLogContains("create adapter", "already exists"))
+            {
+                _tunRetried = true;
+                ConfigBuilder.TunName = "ProxyTun-" + Guid.NewGuid().ToString("N")[..4];
+                ConfigBuilder.TunAddress = "198.18.0.1/30";   // другая подсеть, на случай пересечения с Hyper-V/WSL/Docker
+                SubText.Foreground = (Brush)FindResource("MutedBrush");
+                SubText.Text = "Адаптер занят — пробую создать его под другим именем…";
+                await Task.Delay(1500);
+                try
+                {
+                    var server = SelectedServer;
+                    if (_wantConnected && IsValid(server))
+                    {
+                        _core.Start(ConfigBuilder.Build(CurrentSettings(), server!));
+                        return;
+                    }
+                }
+                catch { /* падаем в обычную ветку ошибки ниже */ }
+            }
+
             SetState(false);
             ShowError("Ядро остановилось неожиданно — смотрите журнал");
             SetLogOpen(true);
@@ -456,6 +480,7 @@ public partial class MainWindow : Window
         _settings.AutoConnectOnStart = AutoConnectCheck.IsChecked == true;
         _settings.MinimizeToTray = TrayCheck.IsChecked == true;
         _settings.UdpEnabled = UdpCheck.IsChecked == true;
+        _settings.LogDebug = LogDebugCheck.IsChecked == true;
         PersistSettings();
 
         if (sender == AutostartCheck)
@@ -473,7 +498,7 @@ public partial class MainWindow : Window
                 PersistSettings();
             }
         }
-        else if (sender == UdpCheck)
+        else if (sender == UdpCheck || sender == LogDebugCheck)
         {
             SetSettingsStatus(_core.IsRunning ? "Применяю…" : "Сохранено.");
             SchedulePersist();   // если прокси запущен — перезапустит ядро с новым правилом UDP
@@ -758,7 +783,47 @@ public partial class MainWindow : Window
         catch (Exception ex) { SetTransferStatus("Не удалось прочитать файл: " + ex.Message, true); }
     }
 
+    // ---------- проверка сервера ----------
+    async void Test_Click(object sender, RoutedEventArgs e)
+    {
+        TestResult.Visibility = Visibility.Visible;
+        if (SelectedServer is not { } s || !IsValid(s))
+        {
+            TestResult.Foreground = (Brush)FindResource("DangerBrush");
+            TestResult.Text = "Заполните адрес и порт сервера.";
+            return;
+        }
+
+        TestBtn.IsEnabled = false;
+        TestBtn.Content = "проверяю…";
+        TestResult.Foreground = (Brush)FindResource("MutedBrush");
+        TestResult.Text = "Проверяю, это займёт до полуминуты…";
+        try
+        {
+            var steps = await ProxyTester.RunAsync(s);
+            TestResult.Text = ProxyTester.Format(steps);
+            TestResult.Foreground = (Brush)FindResource(steps.All(x => x.Ok) ? "AccentBrush" : "DangerBrush");
+        }
+        catch (Exception ex)
+        {
+            TestResult.Text = "Проверка не удалась: " + ex.Message;
+            TestResult.Foreground = (Brush)FindResource("DangerBrush");
+        }
+        finally
+        {
+            TestBtn.IsEnabled = true;
+            TestBtn.Content = "проверить сервер";
+        }
+    }
+
     // ---------- журнал ----------
+    void CopyLog_Click(object sender, RoutedEventArgs e)
+    {
+        if (LogBox.Text.Length == 0) return;
+        try { Clipboard.SetText(LogBox.Text); CopyLogBtn.Content = "скопировано"; }
+        catch { CopyLogBtn.Content = "не удалось"; }
+    }
+
     void LogToggle_Click(object sender, RoutedEventArgs e) => SetLogOpen(!_logOpen);
 
     void SetLogOpen(bool open)
@@ -828,6 +893,9 @@ public partial class MainWindow : Window
     {
         if (_core.IsRunning || _connecting) return;
         _connecting = true;
+        _tunRetried = false;
+        ConfigBuilder.TunName = "ProxyTun";
+        ConfigBuilder.TunAddress = "172.19.0.1/30";
         try
         {
             // Автоматический режим: перед подключением берём актуальный прокси из ProxyLine

@@ -94,6 +94,8 @@ public class ProxySettings
     public bool AutoConnectOnStart { get; set; } = true;
     public bool MinimizeToTray { get; set; } = true;
     public bool UdpEnabled { get; set; } = true;
+    /// Подробный журнал sing-box (для диагностики)
+    public bool LogDebug { get; set; }
 
     /// Версия формата настроек (нужна для однократных переносов)
     public int SettingsVersion { get; set; }

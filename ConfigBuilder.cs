@@ -13,6 +13,12 @@ public record Entries(List<string> Domains, List<string> Names, List<string> Pat
 /// Собирает конфиг sing-box (нужна версия 1.12+).
 public static class ConfigBuilder
 {
+    /// Имя виртуального адаптера. При конфликте приложение само подставляет уникальное имя и пробует ещё раз.
+    public static string TunName { get; set; } = "ProxyTun";
+
+    /// Адрес адаптера. При повторной попытке меняется на другую подсеть: 172.16–172.31 часто заняты Hyper-V, WSL и Docker.
+    public static string TunAddress { get; set; } = "172.19.0.1/30";
+
     static readonly char[] DomainSeparators = { '\n', '\r', ',', ';', ' ', '\t' };
 
     /// Приводит ввод пользователя к списку доменов: убирает схему, путь, порт, "www." и "*."
@@ -96,11 +102,17 @@ public static class ConfigBuilder
         // ---- DNS ----
         // Чёрный список: всё резолвится через прокси, записи списка — напрямую.
         // Белый список: всё резолвится напрямую, записи списка — через прокси.
+        // Сам ProxyTun всегда ходит напрямую: проверка сервера и запросы к ProxyLine не должны зависеть от туннеля
+        var ownName = Path.GetFileName(Environment.ProcessPath ?? "");
+        bool hasOwn = ownName.Length > 0 && !ownName.Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase);
+
         var dnsRules = new JsonArray
         {
             // Панель ProxyLine всегда напрямую: если купленный прокси истёк, новый всё равно нужно получить
             new JsonObject { ["domain_suffix"] = Arr(new[] { "proxyline.net" }), ["server"] = "local" }
         };
+        if (hasOwn)
+            dnsRules.Add(new JsonObject { ["process_name"] = Arr(new[] { ownName }), ["server"] = "local" });
         foreach (var m in matches)
         {
             var r = m();
@@ -127,6 +139,7 @@ public static class ConfigBuilder
             new JsonObject { ["protocol"] = "dns", ["action"] = "hijack-dns" },
             new JsonObject { ["domain_suffix"] = Arr(new[] { "proxyline.net" }), ["outbound"] = "direct" }
         };
+        if (hasOwn) rules.Add(new JsonObject { ["process_name"] = Arr(new[] { ownName }), ["outbound"] = "direct" });
 
         if (!whitelist)
         {
@@ -166,7 +179,7 @@ public static class ConfigBuilder
 
         var cfg = new JsonObject
         {
-            ["log"] = new JsonObject { ["level"] = "info", ["timestamp"] = true },
+            ["log"] = new JsonObject { ["level"] = s.LogDebug ? "debug" : "info", ["timestamp"] = true },
             ["dns"] = dns,
             ["inbounds"] = new JsonArray
             {
@@ -174,10 +187,12 @@ public static class ConfigBuilder
                 {
                     ["type"] = "tun",
                     ["tag"] = "tun-in",
-                    ["address"] = new JsonArray("172.19.0.1/30"),
+                    ["address"] = new JsonArray(TunAddress),
                     ["auto_route"] = true,
                     ["strict_route"] = true,
-                    ["stack"] = "mixed"
+                    // Своё имя адаптера: не пересекается с другими экземплярами sing-box (у них имя по умолчанию).
+                    // Параметр stack убран: в sing-box 1.15 он устарел, а новый встроенный стек лучше прежних.
+                    ["interface_name"] = TunName
                 }
             },
             ["outbounds"] = new JsonArray
