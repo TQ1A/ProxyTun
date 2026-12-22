@@ -1,0 +1,72 @@
+<UserControl x:Class="ShotBox.Views.TransferView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Border Style="{StaticResource Card}">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <WrapPanel>
+        <CheckBox Style="{StaticResource ToggleCheck}" Content="Серверы" Margin="0,0,20,0"
+                  IsChecked="{Binding ExportServers, Mode=TwoWay}"/>
+        <CheckBox Style="{StaticResource ToggleCheck}" Content="Фильтр" Margin="0,0,20,0"
+                  IsChecked="{Binding ExportFilters, Mode=TwoWay}"/>
+        <CheckBox Style="{StaticResource ToggleCheck}" Content="API-ключ"
+                  IsChecked="{Binding ExportKeys, Mode=TwoWay}"/>
+      </WrapPanel>
+
+      <Grid Grid.Row="1" Margin="0,14,0,6">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="Данные" Style="{StaticResource Label}" Margin="0" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal">
+          <Button Content="копировать" Style="{StaticResource LinkButton}" Command="{Binding CopyCommand}"/>
+          <Button Content="из файла" Style="{StaticResource LinkButton}" Margin="12,0,0,0"
+                  Command="{Binding LoadCommand}"/>
+          <Button Content="в файл" Style="{StaticResource LinkButton}" Margin="12,0,0,0"
+                  Command="{Binding SaveCommand}"/>
+        </StackPanel>
+      </Grid>
+
+      <TextBox Grid.Row="2" Style="{StaticResource Field}" FontSize="11" AcceptsReturn="True" TextWrapping="Wrap"
+               VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" MinHeight="60"
+               Text="{Binding DataText, UpdateSourceTrigger=PropertyChanged}"/>
+
+      <Grid Grid.Row="3" Margin="0,12,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="8"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Button Content="Экспорт" Height="36" Style="{StaticResource PrimaryButton}" Command="{Binding ExportCommand}"/>
+        <Button Grid.Column="2" Content="Импорт" Height="36" Style="{StaticResource GhostButton}"
+                Command="{Binding ImportCommand}"/>
+      </Grid>
+
+      <StackPanel Grid.Row="4" Margin="0,10,0,0">
+        <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap"
+                   Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                  <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="Данные не зашифрованы" FontSize="11" Margin="0,4,0,0"
+                   Foreground="{StaticResource DangerBrush}"/>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

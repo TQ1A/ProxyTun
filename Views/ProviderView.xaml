@@ -1,0 +1,21 @@
+<UserControl x:Class="ShotBox.Views.ProviderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Border Style="{StaticResource Card}">
+    <StackPanel>
+      <TextBlock Text="Провайдер" Style="{StaticResource Label}"/>
+      <ListBox Height="96" Style="{StaticResource ListFrame}" ItemsSource="{Binding Items}"
+               SelectedItem="{Binding SelectedProvider, Mode=TwoWay}" DisplayMemberPath="Name"/>
+
+      <TextBlock Text="API-ключ" Style="{StaticResource Label}" Margin="0,14,0,5"/>
+      <PasswordBox x:Name="KeyBox" Style="{StaticResource PassField}"/>
+
+      <CheckBox Style="{StaticResource ToggleCheck}" Margin="0,16,0,0" FontSize="12.5"
+                Content="Брать самый новый сервер" IsChecked="{Binding AutoNewest, Mode=TwoWay}"/>
+
+      <TextBlock Text="{Binding ErrorText}" Margin="0,12,0,0" FontSize="12" TextWrapping="Wrap"
+                 Foreground="{StaticResource DangerBrush}"
+                 Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"/>
+    </StackPanel>
+  </Border>
+</UserControl>

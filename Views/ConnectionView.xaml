@@ -1,0 +1,103 @@
+<UserControl x:Class="ShotBox.Views.ConnectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Border Style="{StaticResource Card}">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*" MinHeight="70"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <Grid Margin="0,0,0,6">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="Серверы" Style="{StaticResource Label}" Margin="0" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal">
+          <Button Content="добавить" Style="{StaticResource LinkButton}" Command="{Binding AddCommand}"
+                  IsEnabled="{Binding CanEditList}"/>
+          <Button Content="удалить" Style="{StaticResource LinkButton}" Margin="12,0,0,0"
+                  Command="{Binding DeleteCommand}" IsEnabled="{Binding CanEditList}"/>
+        </StackPanel>
+      </Grid>
+
+      <ListBox Grid.Row="1" Style="{StaticResource ListFrame}" ItemsSource="{Binding Servers}"
+               SelectedItem="{Binding SelectedServer, Mode=TwoWay}">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="32"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Ellipse Width="8" Height="8" Fill="{StaticResource AccentBrush}" HorizontalAlignment="Left"
+                       Visibility="{Binding IsProvider, Converter={StaticResource BoolToVis}}"/>
+              <TextBlock Grid.Column="1" Text="{Binding CountryCode}" Foreground="{StaticResource MutedBrush}"/>
+              <TextBlock Grid.Column="2" Text="{Binding Display}" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <Grid Grid.Row="2" Margin="0,12,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="8"/>
+          <ColumnDefinition Width="72"/>
+          <ColumnDefinition Width="8"/>
+          <ColumnDefinition Width="72"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="Адрес" Style="{StaticResource Label}"/>
+        <TextBlock Grid.Column="2" Text="HTTP" Style="{StaticResource Label}"/>
+        <TextBlock Grid.Column="4" Text="SOCKS5" Style="{StaticResource Label}"/>
+        <TextBox Grid.Row="1" Style="{StaticResource Field}" IsEnabled="{Binding EditorEnabled}"
+                 Text="{Binding SelectedServer.Host, UpdateSourceTrigger=PropertyChanged}"/>
+        <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource Field}" MaxLength="5"
+                 IsEnabled="{Binding EditorEnabled}" ToolTip="Порт HTTP"
+                 Text="{Binding SelectedServer.HttpPortText, UpdateSourceTrigger=PropertyChanged}"/>
+        <TextBox Grid.Row="1" Grid.Column="4" Style="{StaticResource Field}" MaxLength="5"
+                 IsEnabled="{Binding EditorEnabled}" ToolTip="Порт SOCKS5"
+                 Text="{Binding SelectedServer.SocksPortText, UpdateSourceTrigger=PropertyChanged}"/>
+      </Grid>
+
+      <Grid Grid.Row="3" Margin="0,10,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="8"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Text="Логин" Style="{StaticResource Label}"/>
+          <TextBox Style="{StaticResource Field}" IsEnabled="{Binding EditorEnabled}"
+                   Text="{Binding SelectedServer.Username, UpdateSourceTrigger=PropertyChanged}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <Grid Margin="0,0,0,5">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Пароль" Style="{StaticResource Label}" Margin="0"/>
+            <Button Grid.Column="1" Style="{StaticResource LinkButton}" Content="{Binding PasswordToggleText}"
+                    Command="{Binding TogglePasswordCommand}"/>
+          </Grid>
+          <Grid>
+            <PasswordBox x:Name="PassBox" Style="{StaticResource PassField}" IsEnabled="{Binding EditorEnabled}"
+                         Visibility="{Binding PasswordHidden, Converter={StaticResource BoolToVis}}"/>
+            <TextBox Style="{StaticResource Field}" IsEnabled="{Binding EditorEnabled}"
+                     Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding ShowPassword, Converter={StaticResource BoolToVis}}"/>
+          </Grid>
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>
