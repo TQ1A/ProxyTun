@@ -1,45 +1,68 @@
-using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
+using ShotBox.Core;
+using ShotBox.Providers;
+using ShotBox.Services;
+using ShotBox.ViewModels;
 
-namespace ProxyTun;
+namespace ShotBox;
 
 public partial class App : Application
 {
-    Mutex? _mutex;
-    EventWaitHandle? _showEvent;
+    Mutex? mutex;
+    EventWaitHandle? showEvent;
+    TrayService? tray;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        ShutdownMode = ShutdownMode.OnExplicitShutdown;   // окно может быть скрыто в трей — это не повод завершаться
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        // Только один экземпляр: второй запуск просто показывает окно первого
-        _mutex = new Mutex(true, "ProxyTun-single-instance-7c1f", out bool first);
-        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "ProxyTun-show-7c1f");
+        mutex = new Mutex(true, "ShotBox-single-instance-5d2a", out bool first);
+        showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "ShotBox-show-5d2a");
         if (!first)
         {
-            _showEvent.Set();
+            showEvent.Set();
             Shutdown();
             return;
         }
 
-        var w = new ProxyTun.MainWindow();
-        this.MainWindow = w;
-        SessionEnding += (_, _) => w.PrepareExit();   // не мешаем выключению Windows
+        if (SynchronizationContext.Current == null)
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher));
 
-        new Thread(() =>
+        var store = SettingsStore.Load();
+        tray = new TrayService();
+        var connection = new ConnectionService(store);
+        var providers = new ProviderService(store);
+        var viewModel = new MainViewModel(store, connection, providers, new WpfPlatform(), tray);
+
+        var window = new Views.MainWindow { DataContext = viewModel };
+        MainWindow = window;
+
+        viewModel.IsWindowVisible = () => window.IsVisible;
+        viewModel.ShowWindowRequested += window.ShowFromTray;
+        viewModel.ExitRequested += window.Close;
+        window.Closed += (_, _) =>
+        {
+            viewModel.Shutdown();
+            tray.Dispose();
+            Shutdown();
+        };
+        SessionEnding += (_, _) => viewModel.PrepareExit();
+
+        var waiter = new Thread(() =>
         {
             while (true)
             {
-                _showEvent.WaitOne();
-                Dispatcher.Invoke(w.ShowFromTray);
+                showEvent.WaitOne();
+                Dispatcher.Invoke(window.ShowFromTray);
             }
-        }) { IsBackground = true }.Start();
+        }) { IsBackground = true };
+        waiter.Start();
 
-        // При автозапуске (--autostart) окно не показываем, если включено сворачивание в трей
-        bool hidden = e.Args.Contains("--autostart") && w.TrayEnabled;
-        if (!hidden) w.Show();
+        bool hidden = e.Args.Contains("--autostart") && viewModel.TrayEnabled;
+        if (!hidden) window.Show();
 
-        await w.StartupAsync();
+        await viewModel.StartupAsync();
     }
 }
